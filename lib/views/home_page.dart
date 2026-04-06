@@ -15,22 +15,10 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final TextEditingController _searchController = TextEditingController();
-  Language? _selectedLanguage;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SnippetController>().fetchSnippet();
-    });
-    _searchController.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+    context.read<SnippetController>().fetchSnippet();
   }
 
   Future<void> _openCreateForm() async {
@@ -50,30 +38,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<SnippetController>();
-    final allSnippets = List<Snippet>.from(controller.snippetList)
+    final snippets = List<Snippet>.from(controller.snippetList)
       ..sort((a, b) => b.editedAt.compareTo(a.editedAt));
-
-    final query = _searchController.text.trim().toLowerCase();
-    final filteredSnippets = allSnippets.where((snippet) {
-      final matchesLanguage =
-          _selectedLanguage == null || snippet.language == _selectedLanguage;
-      final inTitle = snippet.title.toLowerCase().contains(query);
-      final inCode = snippet.code.toLowerCase().contains(query);
-      final inTags = (snippet.tags ?? []).any(
-        (tag) => tag.toLowerCase().contains(query),
-      );
-      final inDescription = (snippet.description ?? '').toLowerCase().contains(
-        query,
-      );
-
-      final matchesQuery =
-          query.isEmpty || inTitle || inCode || inTags || inDescription;
-      return matchesLanguage && matchesQuery;
-    }).toList();
-
-    final usedLanguages = {
-      for (final snippet in allSnippets) snippet.language,
-    }.toList()..sort((a, b) => a.name.compareTo(b.name));
 
     return Scaffold(
       backgroundColor: const Color(0xFF111114),
@@ -84,7 +50,7 @@ class _HomePageState extends State<HomePage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     'CodeSnip',
@@ -97,73 +63,13 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1B1B22),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFF2A2A34),
-                    width: 0.6,
-                  ),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFCCCCCC),
-                  ),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(
-                      Icons.search,
-                      color: Color(0xFF555555),
-                      size: 18,
-                    ),
-                    hintText: 'Search snippets...',
-                    hintStyle: TextStyle(
-                      color: Color(0xFF555555),
-                      fontSize: 12,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 36,
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _FilterChipPill(
-                    label: 'All',
-                    active: _selectedLanguage == null,
-                    onTap: () => setState(() => _selectedLanguage = null),
-                  ),
-                  ...usedLanguages.map(
-                    (language) => _FilterChipPill(
-                      label: snippetLanguageLabel(language),
-                      active: _selectedLanguage == language,
-                      onTap: () => setState(() => _selectedLanguage = language),
-                    ),
-                  ),
-                ],
-              ),
-            ),
             Expanded(
               child: Stack(
                 children: [
-                  filteredSnippets.isEmpty
+                  snippets.isEmpty
                       ? Center(
                           child: Text(
-                            query.isEmpty
-                                ? 'No snippets yet. Tap + to add one.'
-                                : 'No snippets match your search.',
+                            'No snippets yet. Tap + to add one.',
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF666666),
@@ -172,9 +78,9 @@ class _HomePageState extends State<HomePage> {
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(10, 4, 10, 84),
-                          itemCount: filteredSnippets.length,
+                          itemCount: snippets.length,
                           itemBuilder: (context, index) {
-                            final snippet = filteredSnippets[index];
+                            final snippet = snippets[index];
                             return _SnippetCard(
                               snippet: snippet,
                               onTap: () => _openDetail(snippet),
@@ -313,49 +219,6 @@ class _SnippetCard extends StatelessWidget {
                   ],
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChipPill extends StatelessWidget {
-  const _FilterChipPill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          decoration: BoxDecoration(
-            color: active ? const Color(0x22A78BFA) : const Color(0xFF1B1B22),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: active ? const Color(0x55A78BFA) : const Color(0xFF2A2A34),
-              width: 0.6,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: active ? const Color(0xFFA78BFA) : const Color(0xFF666666),
-              fontWeight: FontWeight.w500,
             ),
           ),
         ),
